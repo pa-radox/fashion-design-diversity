@@ -15,13 +15,13 @@ import torchvision.transforms.functional as tf
 
 NUM_VARIATIONS = 5
 
-NUM_INFERENCE_STEPS = 30
+NUM_INFERENCE_STEPS = 40
 
 GUIDANCE_SCALE = 7.5
 
 BASE_SEED = 1000
 
-PERSON_INDEXES = [2, 414, 456, 482, 1131, 1200, 1321, 1873]
+PERSON_INDEXES = [2, 414, 456, 482, 1131, 1873]
 
 # SKETCH CONDITIONING
 
@@ -303,9 +303,10 @@ def run_var(person_index, var_num):
 
 # TEXT PROMPT
 
-prompt = ("a garment featuring multiple complementary and contrasting colors distributed across its design "
-          "with varied textile treatments and intentional surface designs, including printed motifs, "
-          "geometric patterns, stripes, and decorative details")
+prompt = ("a creatively designed garment featuring a distinctive combination of complementary and contrasting solid "
+          "colors, with varied color placement and color blocking. Explore diverse garment structures, silhouettes, "
+          "necklines, sleeves, and construction details. Use clean fabric surfaces with occasional decorative accents."
+          )
 negative_prompt = ("dense fine speckling, tiny evenly distributed dots, stippled noise, artificial micro-dot "
                    "patterns, fine repetitive pixel-like markings covering the fabric")
 # START EXPERIMENT

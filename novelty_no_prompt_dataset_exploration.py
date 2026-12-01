@@ -26,7 +26,7 @@ START_COND_RATE = 0
 # SETTINGS
 
 SD_PATH = r"C:\mgd_models\stable-diffusion-inpainting"
-MGD_WEIGHTS = r"C:\mgd_models\dresscode.pth"
+# MGD_WEIGHTS = r"C:\mgd_models\dresscode.pth"
 DATA_ROOT = (
     r"C:\Users\osun2\IdeaProjects"
     r"\multimodal-garment-designer-fork"
@@ -45,23 +45,15 @@ os.makedirs(
 
 print("Loading MGD UNet...")
 
-config = UNet2DConditionModel.load_config(
-    SD_PATH + "/unet"
+unet = torch.hub.load(
+    repo_or_dir="aimagelab/multimodal-garment-designer",
+    source="github",
+    model="mgd",
+    dataset="vitonhd",
+    pretrained=True
 )
 
-config["in_channels"] = 28
-
-unet = UNet2DConditionModel.from_config(
-    config
-)
-
-unet.load_state_dict(
-    torch.load(
-        MGD_WEIGHTS,
-        map_location="cpu"
-    )
-)
-
+unet = unet.to("cpu")
 unet.eval()
 
 print("MGD UNet loaded!")

@@ -5,19 +5,20 @@ from diffusers import StableDiffusionInpaintPipeline, DDIMScheduler
 from transformers import CLIPTokenizer
 from random import randrange
 import sys
+from pathlib import Path
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
 from src.datasets.vitonhd import VitonHDDataset
-
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, PROJECT_ROOT)
 print("Project root:", PROJECT_ROOT)
+
 
 # EXPERIMENT SETTINGS
 
-NUM_VARIATIONS = 3
-NUM_INFERENCE_STEPS = 20
+NUM_VARIATIONS = 5
+NUM_INFERENCE_STEPS = 40
 GUIDANCE_SCALE = 7.5
 BASE_SEED = 1000
-PERSON_INDEXES = [2, 414, 456, 482, 1131, 1200, 1321, 1873]
+PERSON_INDEXES = [2, 414, 456, 482, 1131, 1873]
 
 # PATHS
 SD_PATH = r"C:\mgd_models\stable-diffusion-inpainting"
