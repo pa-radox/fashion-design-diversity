@@ -140,8 +140,8 @@ dataset = VitonHDDataset(
 print("Dataset loaded!")
 
 # SELECT PERSON
-PERSON_INDEX = random.randrange(len(dataset))
-# PERSON_INDEX = 1952
+# PERSON_INDEX = random.randrange(len(dataset))
+ PERSON_INDEX = 1952
 sample = dataset[PERSON_INDEX]
 im_parse = sample["im_parse"]
 
@@ -221,9 +221,12 @@ mask_np = mask_np[:, :, None]
 
 # TEXT PROMPT
 
-prompt = ("a garment featuring multiple complementary and contrasting colors distributed across its design"
-          "with varied textile treatments and intentional surface designs, including printed motifs, "
-          "geometric patterns, stripes, and decorative details")
+prompt = (
+    "a creatively designed garment with an original and distinctive silhouette. Explore diverse garment shapes, "
+    "proportions, necklines, sleeve configurations, lengths, and construction details. Experiment with different "
+    "structural interpretations of the original design while maintaining a cohesive and wearable garment. Use varied "
+    "solid colors and clean fabric surfaces."
+)
 negative_prompt = ("dense fine speckling, tiny evenly distributed dots, stippled noise, artificial micro-dot patterns, "
                    "fine repetitive pixel-like markings covering the fabric")
 # START EXPERIMENT
