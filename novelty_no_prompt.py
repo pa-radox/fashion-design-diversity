@@ -38,7 +38,7 @@ DATA_ROOT = (
     r"\assets\data\vitonhd"
 )
 
-OUTPUT_DIR = "novelty_results"
+OUTPUT_DIR = "indiv_tests"
 
 # OUTPUT DIRECTORY
 
@@ -141,7 +141,7 @@ print("Dataset loaded!")
 
 # SELECT PERSON
 # PERSON_INDEX = random.randrange(len(dataset))
- PERSON_INDEX = 1952
+PERSON_INDEX = 1873
 sample = dataset[PERSON_INDEX]
 im_parse = sample["im_parse"]
 
@@ -222,11 +222,12 @@ mask_np = mask_np[:, :, None]
 # TEXT PROMPT
 
 prompt = (
-    "a creatively designed garment with an original and distinctive silhouette. Explore diverse garment shapes, "
-    "proportions, necklines, sleeve configurations, lengths, and construction details. Experiment with different "
-    "structural interpretations of the original design while maintaining a cohesive and wearable garment. Use varied "
-    "solid colors and clean fabric surfaces."
+    "a creative fashion garment featuring a distinctive combination of colors. Explore diverse color palettes, "
+    "color placement, and varied combinations of complementary and unexpected hues. Experiment with different garment "
+    "silhouettes, necklines, sleeves, proportions, and construction details to create visually distinct designs. Use "
+    "clean fabric surfaces, solid colors, and occasional subtle decorative accents. Avoid monochromatic color schemes."
 )
+
 negative_prompt = ("dense fine speckling, tiny evenly distributed dots, stippled noise, artificial micro-dot patterns, "
                    "fine repetitive pixel-like markings covering the fabric")
 # START EXPERIMENT
@@ -319,7 +320,7 @@ for i in range(NUM_VARIATIONS):
     final_img = true_head + generated_body
     final_img = final_img.clamp(0, 1)
 
-    tf.to_pil_image(final_img).save(prompt + ".png")
+    tf.to_pil_image(final_img).save(f"var_{variation_number}.png")
 
 # DONE
 

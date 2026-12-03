@@ -13,15 +13,14 @@ import torchvision.transforms.functional as tf
 
 # EXPERIMENT SETTINGS
 
-NUM_VARIATIONS = 5
+NUM_VARIATIONS = 3
 
 NUM_INFERENCE_STEPS = 40
 
 GUIDANCE_SCALE = 7.5
 
-BASE_SEED = 1000
-
 PERSON_INDEXES = [2, 414, 456, 482, 1131, 1873]
+# PERSON_INDEXES = [1873]
 
 # SKETCH CONDITIONING
 
@@ -40,7 +39,7 @@ DATA_ROOT = (
     r"\assets\data\vitonhd"
 )
 
-OUTPUT_DIR = "novelty_results2"
+OUTPUT_DIR = "novelty_results3"
 
 # OUTPUT DIRECTORY
 
@@ -213,7 +212,7 @@ def run_var(person_index, var_num):
     print("Person Index:", person_index)
 
     # SET RANDOM SEED
-    seed = BASE_SEED + var_num
+    seed = random.randint(0, 2**32 - 1)
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -303,10 +302,11 @@ def run_var(person_index, var_num):
 
 # TEXT PROMPT
 
-prompt = ("a creatively designed garment featuring a distinctive combination of complementary and contrasting solid "
-          "colors, with varied color placement and color blocking. Explore diverse garment structures, silhouettes, "
-          "necklines, sleeves, and construction details. Use clean fabric surfaces with occasional decorative accents."
-          )
+prompt = (
+    "a creative, original, and visually distinctive fashion design. "
+    "Explore a variety of colors, textures, shapes, and design elements "
+    "while maintaining a cohesive, realistic, and wearable garment."
+)
 negative_prompt = ("dense fine speckling, tiny evenly distributed dots, stippled noise, artificial micro-dot "
                    "patterns, fine repetitive pixel-like markings covering the fabric")
 # START EXPERIMENT
@@ -315,7 +315,6 @@ print("Number of variations:", NUM_VARIATIONS)
 print("Prompt:", prompt)
 print("Sketch conditioning:", SKETCH_COND_RATE)
 print("Inference steps:", NUM_INFERENCE_STEPS)
-print("Base seed:", BASE_SEED)
 
 for index in PERSON_INDEXES:
     for i in range(NUM_VARIATIONS):

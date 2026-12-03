@@ -1,12 +1,14 @@
 import os
+import random
+
 import torch
 import numpy as np
 
 from PIL import Image
 from diffusers import AutoencoderKL, DDIMScheduler
 from transformers import CLIPTextModel, CLIPTokenizer
-from diffusers import UNet2DConditionModel
 from random import randrange
+import torchvision.transforms.functional as tf
 
 from src.mgd_pipelines.mgd_pipe import MGDPipe
 from src.datasets.vitonhd import VitonHDDataset
@@ -16,7 +18,6 @@ from src.datasets.vitonhd import VitonHDDataset
 NUM_VARIATIONS = 20
 NUM_INFERENCE_STEPS = 10
 GUIDANCE_SCALE = 7.5
-BASE_SEED = 1000
 
 # SKETCH CONDITIONING
 
@@ -230,11 +231,14 @@ def run_var():
     print("Person Index:", person_index)
 
     # SET RANDOM SEED
-
-    torch.manual_seed(BASE_SEED)
+    seed = random.randint(0, 2**32 - 1)
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    generator = torch.Generator(device="cpu").manual_seed(seed)
 
     if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(BASE_SEED)
+        torch.cuda.manual_seed_all(seed)
 
     # GENERATE
     print("Starting generation...")
@@ -252,6 +256,7 @@ def run_var():
         guidance_scale=GUIDANCE_SCALE,
         sketch_cond_rate=SKETCH_COND_RATE,
         start_cond_rate=START_COND_RATE,
+        generator=generator,
         output_type="pil",
     )
 
@@ -268,28 +273,43 @@ def run_var():
 
     print("Raw image saved!")
 
-    # COMPOSITE
-    generated_np = np.array(generated).astype(np.float32)
-    final_np = generated_np * mask_np + original_np * (1 - mask_np)
-    final_np = np.clip(final_np, 0, 255).astype(np.uint8)
+    # Original image, converted from [-1, 1] to [0, 1]
+    gt_img = image[0] * 0.5 + 0.5
 
-    final_image = Image.fromarray(final_np)
+    # Get original human parsing map
+    im_parse = sample["im_parse"]
 
-    # SAVE FINAL OUTPUT
-    filename = f"var_{person_index:02d}.png"
-    final_path = os.path.join(OUTPUT_DIR, filename)
+    # Identify head pixels
+    seg_head = (
+            (im_parse == 1) |
+            (im_parse == 2) |
+            (im_parse == 4) |
+            (im_parse == 13)
+    )
+    true_head = gt_img * seg_head
 
-    print("Saving final image to:", final_path)
-    final_image.save(final_path)
+    # Use generated image everywhere except the head
+    fake_img = tf.pil_to_tensor(generated).float() / 255.0
+    generated_body = fake_img * (~seg_head)
 
-    print("Final image saved!")
+    final_img = true_head + generated_body
+    final_img = final_img.clamp(0, 1)
+
+    final_filename = f"var_{person_index}_final.png"
+    final_path = os.path.join(
+        OUTPUT_DIR,
+        final_filename
+    )
+    tf.to_pil_image(final_img).save(final_path)
 
 
 # TEXT PROMPT
 
-prompt = ("a garment featuring multiple complementary and contrasting colors distributed across its design "
-          "with varied textile treatments and intentional surface designs, including printed motifs, "
-          "geometric patterns, stripes, and decorative details")
+prompt = (
+    "a creative, original, and visually distinctive fashion design. "
+    "Explore a variety of colors, textures, shapes, and design elements "
+    "while maintaining a cohesive, realistic, and wearable garment."
+)
 negative_prompt = ("dense fine speckling, tiny evenly distributed dots, stippled noise, artificial micro-dot "
                    "patterns, fine repetitive pixel-like markings covering the fabric")
 # START EXPERIMENT
@@ -298,7 +318,6 @@ print("Number of variations:", NUM_VARIATIONS)
 print("Prompt:", prompt)
 print("Sketch conditioning:", SKETCH_COND_RATE)
 print("Inference steps:", NUM_INFERENCE_STEPS)
-print("Base seed:", BASE_SEED)
 
 for i in range(NUM_VARIATIONS):
     run_var()
