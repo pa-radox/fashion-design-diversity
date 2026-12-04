@@ -19,19 +19,28 @@ NUM_INFERENCE_STEPS = 40
 
 GUIDANCE_SCALE = 7.5
 
-PERSON_INDEXES = [2, 414, 456, 482, 1131, 1873]
-# PERSON_INDEXES = [1873]
+PERSON_INDEXES = [414, 482, 967, 1351, 1713]
 
-# SKETCH CONDITIONING
+# MULTI-LEVEL SKETCH CONDITIONING
 
-SKETCH_COND_RATE = 0.6
-START_COND_RATE = 0
+GENERATION_MODES = {
+    "structure_preserving": {
+        "sketch_cond_rate": 1.0,
+        "start_cond_rate": 0.0,
+    },
+    "balanced": {
+        "sketch_cond_rate": 0.7,
+        "start_cond_rate": 0.1,
+    },
+    "exploratory": {
+        "sketch_cond_rate": 0.5,
+        "start_cond_rate": 0.25,
+    },
+}
 
 # SETTINGS
 
 SD_PATH = r"C:\mgd_models\stable-diffusion-inpainting"
-
-# MGD_WEIGHTS = r"C:\mgd_models\vitonhd.pth"
 
 DATA_ROOT = (
     r"C:\Users\osun2\IdeaProjects"
@@ -39,7 +48,7 @@ DATA_ROOT = (
     r"\assets\data\vitonhd"
 )
 
-OUTPUT_DIR = "novelty_results3"
+OUTPUT_DIR = "novelty_results"
 
 # OUTPUT DIRECTORY
 
@@ -147,8 +156,7 @@ dataset = VitonHDDataset(
 print("Dataset loaded!")
 
 
-def run_var(person_index, var_num):
-    # SELECT PERSON
+def run_var(mode_name, settings, person_index, var_num):
     sample = dataset[person_index]
 
     print("Using person sample:", person_index)
@@ -212,17 +220,16 @@ def run_var(person_index, var_num):
     print("Person Index:", person_index)
 
     # SET RANDOM SEED
-    seed = random.randint(0, 2**32 - 1)
+    seed = 1000 + var_num
+
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
+
     generator = torch.Generator(device="cpu").manual_seed(seed)
 
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
-
     # GENERATE
-    print("Starting generation...")
+    print("Mode:", mode_name)
 
     result = mgd_pipe(
         prompt=prompt,
@@ -235,8 +242,8 @@ def run_var(person_index, var_num):
         width=384,
         num_inference_steps=NUM_INFERENCE_STEPS,
         guidance_scale=GUIDANCE_SCALE,
-        sketch_cond_rate=SKETCH_COND_RATE,
-        start_cond_rate=START_COND_RATE,
+        sketch_cond_rate=settings["sketch_cond_rate"],
+        start_cond_rate=settings["start_cond_rate"],
         generator=generator,
         output_type="pil",
     )
@@ -246,29 +253,13 @@ def run_var(person_index, var_num):
     generated = result.images[0]
 
     # SAVE RAW OUTPUT
-    raw_filename = f"var_{person_index}_{var_num}_raw.png"
+    raw_filename = f"{mode_name}_person_{person_index}_var_{var_num:02d}_raw.png"
     raw_path = os.path.join(OUTPUT_DIR, raw_filename)
 
     print("Saving raw image to:", raw_path)
     generated.save(raw_path)
 
     print("Raw image saved!")
-
-    # # COMPOSITE
-    # generated_np = np.array(generated).astype(np.float32)
-    # final_np = generated_np * mask_np + original_np * (1 - mask_np)
-    # final_np = np.clip(final_np, 0, 255).astype(np.uint8)
-    #
-    # final_image = Image.fromarray(final_np)
-    #
-    # # SAVE FINAL OUTPUT
-    # filename = f"var_{variation_number:02d}.png"
-    # final_path = os.path.join(OUTPUT_DIR, filename)
-    #
-    # print("Saving final image to:", final_path)
-    # final_image.save(final_path)
-    #
-    # print("Final image saved!")
 
     # Original image, converted from [-1, 1] to [0, 1]
     gt_img = image[0] * 0.5 + 0.5
@@ -292,7 +283,7 @@ def run_var(person_index, var_num):
     final_img = true_head + generated_body
     final_img = final_img.clamp(0, 1)
 
-    final_filename = f"var_{person_index}_{var_num}_final.png"
+    final_filename = f"{mode_name}_person_{person_index}_var_{var_num:02d}_final.png"
     final_path = os.path.join(
         OUTPUT_DIR,
         final_filename
@@ -313,12 +304,25 @@ negative_prompt = ("dense fine speckling, tiny evenly distributed dots, stippled
 
 print("Number of variations:", NUM_VARIATIONS)
 print("Prompt:", prompt)
-print("Sketch conditioning:", SKETCH_COND_RATE)
 print("Inference steps:", NUM_INFERENCE_STEPS)
 
-for index in PERSON_INDEXES:
-    for i in range(NUM_VARIATIONS):
-        run_var(index, i)
+for mode_name, settings in GENERATION_MODES.items():
+
+    print("\n================================")
+    print("MODE:", mode_name)
+
+    for person_index in PERSON_INDEXES:
+        for var_num in range(1, NUM_VARIATIONS + 1):
+
+            print(f"Person: {person_index}")
+            print(f"Variation: {var_num}/{NUM_VARIATIONS}")
+
+            run_var(
+                mode_name,
+                settings,
+                person_index,
+                var_num
+            )
 
 # DONE
 

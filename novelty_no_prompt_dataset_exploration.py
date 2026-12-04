@@ -15,14 +15,26 @@ from src.datasets.vitonhd import VitonHDDataset
 
 # EXPERIMENT SETTINGS
 
-NUM_VARIATIONS = 20
-NUM_INFERENCE_STEPS = 10
+NUM_VARIATIONS = 5
+NUM_INFERENCE_STEPS = 40
 GUIDANCE_SCALE = 7.5
 
-# SKETCH CONDITIONING
+# MULTI-LEVEL SKETCH CONDITIONING
 
-SKETCH_COND_RATE = 0.6
-START_COND_RATE = 0
+GENERATION_MODES = {
+    "structure_preserving": {
+        "sketch_cond_rate": 1.0,
+        "start_cond_rate": 0.0,
+    },
+    "balanced": {
+        "sketch_cond_rate": 0.7,
+        "start_cond_rate": 0.1,
+    },
+    "exploratory": {
+        "sketch_cond_rate": 0.5,
+        "start_cond_rate": 0.25,
+    },
+}
 
 # SETTINGS
 

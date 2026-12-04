@@ -1,4 +1,6 @@
 import os
+import random
+
 import torch
 import numpy as np
 
@@ -10,23 +12,34 @@ from random import randrange
 
 from src.mgd_pipelines.mgd_pipe import MGDPipe
 from src.datasets.vitonhd import VitonHDDataset
+import torchvision.transforms.functional as tf
 
 # EXPERIMENT SETTINGS
 
-NUM_VARIATIONS = 5
+NUM_VARIATIONS = 2
 
-NUM_RATES_TESTED = 2
+NUM_RATES_TESTED = 6
 
-NUM_INFERENCE_STEPS = 10
+NUM_INFERENCE_STEPS = 15
 
 GUIDANCE_SCALE = 7.5
 
-BASE_SEED = 1000
+# MULTI-LEVEL SKETCH CONDITIONING
 
-# SKETCH CONDITIONING
-
-SKETCH_COND_RATE = 1
-START_COND_RATE = 0
+GENERATION_MODES = {
+    "structure_preserving": {
+        "sketch_cond_rate": 1.0,
+        "start_cond_rate": 0.0,
+    },
+    "balanced": {
+        "sketch_cond_rate": 0.7,
+        "start_cond_rate": 0.1,
+    },
+    "exploratory": {
+        "sketch_cond_rate": 0.5,
+        "start_cond_rate": 0.25,
+    },
+}
 
 # SETTINGS
 
@@ -40,7 +53,7 @@ DATA_ROOT = (
     r"\assets\data\vitonhd"
 )
 
-OUTPUT_DIR = "rate_exploration2"
+OUTPUT_DIR = "rate_exploration3"
 
 # OUTPUT DIRECTORY
 
@@ -259,8 +272,6 @@ print("Sketch conditioning:", SKETCH_COND_RATE)
 
 print("Inference steps:", NUM_INFERENCE_STEPS)
 
-print("Base seed:", BASE_SEED)
-
 print("Person Index:", PERSON_INDEX)
 
 # GENERATE VARIATIONS
@@ -268,18 +279,18 @@ print("Person Index:", PERSON_INDEX)
 for j in range(NUM_RATES_TESTED):
     for i in range(NUM_VARIATIONS):
         variation_number = i + 1
-        seed = BASE_SEED + i
 
         print("----------------------------------------")
         print(
             f"VARIATION {variation_number}/{NUM_VARIATIONS}"
         )
 
-        print("Seed:", seed)
-
         # SET RANDOM SEED
-
+        seed = random.randint(0, 2**32 - 1)
+        random.seed(seed)
+        np.random.seed(seed)
         torch.manual_seed(seed)
+        generator = torch.Generator(device="cpu").manual_seed(seed)
 
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(seed)
@@ -287,7 +298,7 @@ for j in range(NUM_RATES_TESTED):
         # GENERATE
         print("Starting generation...")
 
-        sketch_rate = SKETCH_COND_RATE - 0.4*j
+        sketch_rate = SKETCH_COND_RATE - 0.1*j
 
         result = mgd_pipe(
             prompt=prompt,
@@ -302,6 +313,7 @@ for j in range(NUM_RATES_TESTED):
             sketch_cond_rate=sketch_rate,
             start_cond_rate=START_COND_RATE,
             output_type="pil",
+            generator=generator
         )
 
         print("Generation complete!")
@@ -317,23 +329,33 @@ for j in range(NUM_RATES_TESTED):
 
         print("Raw image saved!")
 
-        # COMPOSITE
-        generated_np = np.array(generated).astype(np.float32)
-        final_np = generated_np * mask_np + original_np * (1 - mask_np)
-        final_np = np.clip(final_np, 0, 255).astype(np.uint8)
+        # Original image, converted from [-1, 1] to [0, 1]
+        gt_img = image[0] * 0.5 + 0.5
 
-        final_image = Image.fromarray(final_np)
+        # Get original human parsing map
+        im_parse = sample["im_parse"]
+
+        # Identify head pixels
+        seg_head = (
+                (im_parse == 1) |
+                (im_parse == 2) |
+                (im_parse == 4) |
+                (im_parse == 13)
+        )
+        true_head = gt_img * seg_head
+
+        # Use generated image everywhere except the head
+        fake_img = tf.pil_to_tensor(generated).float() / 255.0
+        generated_body = fake_img * (~seg_head)
+
+        final_img = true_head + generated_body
+        final_img = final_img.clamp(0, 1)
 
         # SAVE FINAL OUTPUT
         filename = f"var_{variation_number:02d}_{sketch_rate}.png"
         final_path = os.path.join(OUTPUT_DIR, filename)
 
-        print("Saving final image to:", final_path)
-        final_image.save(final_path)
-
-        print("Final image saved!")
-
-# DONE
+        tf.to_pil_image(final_img).save(final_path)
 
 print("Results saved to:", OUTPUT_DIR)
 

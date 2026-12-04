@@ -1,24 +1,25 @@
 import os
+import random
+import sys
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, PROJECT_ROOT)
+
 import torch
 from PIL import Image
 from diffusers import StableDiffusionInpaintPipeline, DDIMScheduler
 from transformers import CLIPTokenizer
-from random import randrange
-import sys
-from pathlib import Path
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT))
 from src.datasets.vitonhd import VitonHDDataset
+import torchvision.transforms.functional as tf
+import numpy as np
 print("Project root:", PROJECT_ROOT)
-
 
 # EXPERIMENT SETTINGS
 
 NUM_VARIATIONS = 5
 NUM_INFERENCE_STEPS = 40
 GUIDANCE_SCALE = 7.5
-BASE_SEED = 1000
-PERSON_INDEXES = [2, 414, 456, 482, 1131, 1873]
+PERSON_INDEXES = [174, 414, 482, 699, 967, 1351, 1425, 1713]
 
 # PATHS
 SD_PATH = r"C:\mgd_models\stable-diffusion-inpainting"
@@ -29,7 +30,7 @@ DATA_ROOT = (
     r"\assets\data\vitonhd"
 )
 
-OUTPUT_DIR = "inpainting_baseline"
+OUTPUT_DIR = "inpainting_results"
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
@@ -105,7 +106,6 @@ print("Number of people:", len(PERSON_INDEXES))
 print("Prompt:", prompt)
 print("Inference steps:", NUM_INFERENCE_STEPS)
 print("Guidance scale:", GUIDANCE_SCALE)
-print("Base seed:", BASE_SEED)
 
 # GENERATE VARIATIONS
 
@@ -169,14 +169,16 @@ for PERSON_INDEX in PERSON_INDEXES:
     for i in range(NUM_VARIATIONS):
 
         variation_number = i + 1
-        seed = BASE_SEED + i
 
         print("----------------------------------------")
         print(
             f"VARIATION {variation_number}/{NUM_VARIATIONS}"
         )
-        print("Seed:", seed)
-
+        # SET RANDOM SEED
+        seed = random.randint(0, 2**32 - 1)
+        random.seed(seed)
+        np.random.seed(seed)
+        torch.manual_seed(seed)
         generator = torch.Generator(device="cpu").manual_seed(seed)
 
         print("Starting generation...")
@@ -204,7 +206,36 @@ for PERSON_INDEX in PERSON_INDEXES:
 
         result.save(output_path)
 
-        print("Saved:", output_path)
+        # COMPOSITE ORIGINAL HEAD WITH GENERATED IMAGE
+        gt_img = person_tensor * 0.5 + 0.5
+
+        im_parse = sample["im_parse"]
+
+        seg_head = (
+                (im_parse == 1) |
+                (im_parse == 2) |
+                (im_parse == 4) |
+                (im_parse == 13)
+        )
+
+        true_head = gt_img * seg_head
+
+        fake_img = tf.pil_to_tensor(result).float() / 255.0
+        generated_body = fake_img * (~seg_head)
+
+        final_img = true_head + generated_body
+        final_img = final_img.clamp(0, 1)
+
+        final_filename = f"var_{PERSON_INDEX}_{variation_number:02d}_final.png"
+
+        final_path = os.path.join(
+            OUTPUT_DIR,
+            final_filename
+        )
+
+        tf.to_pil_image(final_img).save(final_path)
+
+        print("Saved final composite:", final_path)
 
 # DONE
 print()

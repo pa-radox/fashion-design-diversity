@@ -13,18 +13,28 @@ import torchvision.transforms.functional as tf
 
 # EXPERIMENT SETTINGS
 
-NUM_VARIATIONS = 5
+NUM_VARIATIONS = 3
 
-NUM_INFERENCE_STEPS = 30
+NUM_INFERENCE_STEPS = 40
 
 GUIDANCE_SCALE = 7.5
 
-BASE_SEED = 1000
+# MULTI-LEVEL SKETCH CONDITIONING
 
-# SKETCH CONDITIONING
-
-SKETCH_COND_RATE = 0.6
-START_COND_RATE = 0
+GENERATION_MODES = {
+    "structure_preserving": {
+        "sketch_cond_rate": 1.0,
+        "start_cond_rate": 0.0,
+    },
+    "balanced": {
+        "sketch_cond_rate": 0.7,
+        "start_cond_rate": 0.1,
+    },
+    "exploratory": {
+        "sketch_cond_rate": 0.5,
+        "start_cond_rate": 0.25,
+    },
+}
 
 # SETTINGS
 
@@ -222,10 +232,9 @@ mask_np = mask_np[:, :, None]
 # TEXT PROMPT
 
 prompt = (
-    "a creative fashion garment featuring a distinctive combination of colors. Explore diverse color palettes, "
-    "color placement, and varied combinations of complementary and unexpected hues. Experiment with different garment "
-    "silhouettes, necklines, sleeves, proportions, and construction details to create visually distinct designs. Use "
-    "clean fabric surfaces, solid colors, and occasional subtle decorative accents. Avoid monochromatic color schemes."
+    "a creative, original, and visually distinctive fashion design. "
+    "Explore a variety of colors, textures, shapes, and design elements "
+    "while maintaining a cohesive, realistic, and wearable garment."
 )
 
 negative_prompt = ("dense fine speckling, tiny evenly distributed dots, stippled noise, artificial micro-dot patterns, "
@@ -236,95 +245,93 @@ print("Number of variations:", NUM_VARIATIONS)
 
 print("Prompt:", prompt)
 
-print("Sketch conditioning:", SKETCH_COND_RATE)
-
 print("Inference steps:", NUM_INFERENCE_STEPS)
-
-print("Base seed:", BASE_SEED)
 
 print("Person Index:", PERSON_INDEX)
 
 # GENERATE VARIATIONS
 
-for i in range(NUM_VARIATIONS):
-    variation_number = i + 1
-    seed = BASE_SEED + i
+for mode_name, settings in GENERATION_MODES.items():
 
-    print("----------------------------------------")
-    print(
-        f"VARIATION {variation_number}/{NUM_VARIATIONS}"
-    )
+    mode_dir = os.path.join(OUTPUT_DIR, mode_name)
+    os.makedirs(mode_dir, exist_ok=True)
 
-    print("Seed:", seed)
+    sketch_rate = settings["sketch_cond_rate"]
+    start_rate = settings["start_cond_rate"]
 
-    # SET RANDOM SEED
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
+    print("GENERATION MODE:", mode_name)
+    print("Sketch conditioning:", sketch_rate)
+    print("Start conditioning:", start_rate)
+    print("========================================")
 
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
+    for i in range(NUM_VARIATIONS):
 
-    # GENERATE
-    print("Starting generation...")
+        variation_number = i + 1
 
-    result = mgd_pipe(
-        prompt=prompt,
-        negative_prompt=negative_prompt,
-        image=image,
-        mask_image=mask_image,
-        pose_map=pose_map,
-        sketch=sketch,
-        height=512,
-        width=384,
-        num_inference_steps=NUM_INFERENCE_STEPS,
-        guidance_scale=GUIDANCE_SCALE,
-        sketch_cond_rate=SKETCH_COND_RATE,
-        start_cond_rate=START_COND_RATE,
-        output_type="pil",
-    )
+        print("----------------------------------------")
+        print(f"VARIATION {variation_number}/{NUM_VARIATIONS}")
 
-    print("Generation complete!")
+        # SET RANDOM SEED
+        seed = 1000 + i
+        print("Seed:", seed)
 
-    generated = result.images[0]
+        random.seed(seed)
+        np.random.seed(seed)
+        torch.manual_seed(seed)
 
-    # SAVE RAW OUTPUT
-    raw_filename = f"var_{variation_number:02d}_raw.png"
-    raw_path = os.path.join(OUTPUT_DIR, raw_filename)
+        generator = torch.Generator(device="cpu").manual_seed(seed)
 
-    print("Saving raw image to:", raw_path)
-    generated.save(raw_path)
+        # GENERATE
+        print("Starting generation...")
 
-    print("Raw image saved!")
+        result = mgd_pipe(
+            prompt=prompt,
+            negative_prompt=negative_prompt,
+            image=image,
+            mask_image=mask_image,
+            pose_map=pose_map,
+            sketch=sketch,
+            height=512,
+            width=384,
+            num_inference_steps=NUM_INFERENCE_STEPS,
+            guidance_scale=GUIDANCE_SCALE,
+            sketch_cond_rate=sketch_rate,
+            start_cond_rate=start_rate,
+            output_type="pil",
+        )
 
-    # Original image, converted from [-1, 1] to [0, 1]
-    gt_img = image[0] * 0.5 + 0.5
+        print("Generation complete!")
 
-    # Get original human parsing map
-    im_parse = sample["im_parse"]
+        generated = result.images[0]
 
-    # Identify head pixels
-    seg_head = (
-            (im_parse == 1) |
-            (im_parse == 2) |
-            (im_parse == 4) |
-            (im_parse == 13)
-    )
+        # SAVE RAW OUTPUT
+        raw_filename = f"var_{variation_number:02d}_raw.png"
+        raw_path = os.path.join(mode_dir, raw_filename)
+        generated.save(raw_path)
 
-    true_head = gt_img * seg_head
+        # COMPOSITE ORIGINAL HEAD WITH GENERATED GARMENT
+        gt_img = image[0] * 0.5 + 0.5
 
-    # Use generated image everywhere except the head
-    fake_img = tf.pil_to_tensor(generated).float() / 255.0
-    generated_body = fake_img * (~seg_head)
+        seg_head = (
+                (im_parse == 1) |
+                (im_parse == 2) |
+                (im_parse == 4) |
+                (im_parse == 13)
+        )
 
-    final_img = true_head + generated_body
-    final_img = final_img.clamp(0, 1)
+        true_head = gt_img * seg_head
 
-    tf.to_pil_image(final_img).save(f"var_{variation_number}.png")
+        fake_img = tf.pil_to_tensor(generated).float() / 255.0
+        generated_body = fake_img * (~seg_head)
+
+        final_img = true_head + generated_body
+        final_img = final_img.clamp(0, 1)
+
+        tf.to_pil_image(final_img).save(
+            os.path.join(mode_dir, f"var_{variation_number:02d}.png")
+        )
 
 # DONE
 
 print("Results saved to:", OUTPUT_DIR)
-
-print()
-print("Generated", NUM_VARIATIONS, "variations.")
+print("Generated", NUM_VARIATIONS, "variations per mode.")
