@@ -19,22 +19,22 @@ NUM_INFERENCE_STEPS = 40
 
 GUIDANCE_SCALE = 7.5
 
-PERSON_INDEXES = [414, 482, 967, 1351, 1713]
+PERSON_INDEXES = [414, 482, 967, 1351]
 
 # MULTI-LEVEL SKETCH CONDITIONING
 
 GENERATION_MODES = {
-    "structure_preserving": {
-        "sketch_cond_rate": 1.0,
-        "start_cond_rate": 0.0,
-    },
-    "balanced": {
-        "sketch_cond_rate": 0.7,
-        "start_cond_rate": 0.1,
-    },
+    # "structure_preserving": {
+    #     "sketch_cond_rate": 1.0,
+    #     "start_cond_rate": 0.0,
+    # },
+    # "balanced": {
+    #     "sketch_cond_rate": 0.6,
+    #     "start_cond_rate": 0.1,
+    # },
     "exploratory": {
-        "sketch_cond_rate": 0.5,
-        "start_cond_rate": 0.25,
+        "sketch_cond_rate": 0.4,
+        "start_cond_rate": 0.3,
     },
 }
 
@@ -48,7 +48,7 @@ DATA_ROOT = (
     r"\assets\data\vitonhd"
 )
 
-OUTPUT_DIR = "novelty_results"
+OUTPUT_DIR = "novelty_results2"
 
 # OUTPUT DIRECTORY
 
@@ -158,15 +158,10 @@ print("Dataset loaded!")
 
 def run_var(mode_name, settings, person_index, var_num):
     sample = dataset[person_index]
-
     print("Using person sample:", person_index)
-
-    print(
-        "Image:", sample["im_name"]
-    )
+    print("Image:", sample["im_name"])
 
     # INPUTS
-
     image = sample["image"].unsqueeze(0)
     pose_map = sample["pose_map"].unsqueeze(0)
     mask_image = sample["inpaint_mask"].unsqueeze(0)
@@ -207,7 +202,6 @@ def run_var(mode_name, settings, person_index, var_num):
         sketch_debug = sketch_debug.squeeze(0)
 
     sketch_debug = sketch_debug.numpy() * 255
-
     sketch_debug = np.clip(sketch_debug, 0, 255).astype(np.uint8)
 
     Image.fromarray(sketch_debug).save(
@@ -220,8 +214,7 @@ def run_var(mode_name, settings, person_index, var_num):
     print("Person Index:", person_index)
 
     # SET RANDOM SEED
-    seed = 1000 + var_num
-
+    seed = random.randint(0, 2**32 - 1)
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
